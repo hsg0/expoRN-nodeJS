@@ -1,13 +1,16 @@
 # Rx AI
 
-Monorepo for an Expo frontend app and a Node.js backend API.
+Rx AI is a medication discovery demo app built as a monorepo with an Expo React Native frontend and a Node.js backend.
 
-The frontend lives in `FRONTEND/rn-js-practice-2026` and is built with Expo, Expo Router, React Native, and NativeWind. The backend lives in `BACKEND` and is currently a minimal Node.js service scaffold that is intended to run on `http://localhost:4020`.
+The app lets a user ask medication questions in a chat UI, retrieves embedded Health Canada Drug Product Database (DPD) medication products through MongoDB Atlas Vector Search, and uses LangChain/LangGraph to produce safe educational responses. It does not diagnose, prescribe, recommend personal dosage, or fulfill medication orders.
 
 ## Tech Stack
 
 - Frontend: Expo, React Native, Expo Router, NativeWind, Tailwind CSS
-- Backend: Node.js
+- Backend: Node.js, Express
+- Database: MongoDB Atlas
+- AI/RAG: OpenAI embeddings, LangChain, LangGraph
+- Search: MongoDB Atlas Vector Search
 - Package manager: npm
 
 ## Project Structure
@@ -17,6 +20,13 @@ expoRN-nodeJS/
 ├── BACKEND/
 │   ├── .env
 │   ├── .gitignore
+│   ├── config/
+│   ├── controllers/
+│   ├── graphs/
+│   ├── models/
+│   ├── routes/
+│   ├── scripts/
+│   ├── services/
 │   ├── package.json
 │   ├── package-lock.json
 │   └── server.js
@@ -33,6 +43,8 @@ expoRN-nodeJS/
 │       │       ├── cart.jsx
 │       │       ├── favorites.jsx
 │       │       └── profile.jsx
+│       ├── components/
+│       ├── extra/
 │       ├── app.json
 │       ├── babel.config.js
 │       ├── global.css
@@ -45,6 +57,18 @@ expoRN-nodeJS/
 └── README.md
 ```
 
+## Current Status
+
+- RAG foundation done
+- LangChain integrated
+- LangGraph integrated
+- MongoDB Atlas Vector Search working
+- Health Canada medication data embedded
+- Backend chat route working
+- Expo chat UI connected
+- Chat memory started
+- Safety checker added
+
 ## Frontend Overview
 
 The frontend app uses file-based routing with Expo Router:
@@ -52,8 +76,8 @@ The frontend app uses file-based routing with Expo Router:
 - `app/index.jsx`: splash/entry screen that shows the logo and redirects into tabs
 - `app/_layout.jsx`: root stack layout
 - `app/(tabs)/_layout.jsx`: bottom tab navigator
-- `app/(tabs)/index.jsx`: home screen
-- `app/(tabs)/cart.jsx`: cart screen
+- `app/(tabs)/index.jsx`: medication discovery chat screen connected to the backend
+- `app/(tabs)/cart.jsx`: demo medication cart screen
 - `app/(tabs)/favorites.jsx`: favorites screen
 - `app/(tabs)/profile.jsx`: profile screen
 
@@ -65,17 +89,27 @@ NativeWind is configured through:
 - `global.css`
 - `nativewind-env.d.ts`
 
+The chat UI currently supports:
+
+- Persistent `conversationId` storage with `AsyncStorage`
+- Loading previous chat history from the backend
+- Sending user messages to `POST /api/chat/medication`
+- Rendering assistant replies and retrieved medication product cards
+- Opening medication details in a modal
+- Adding selected products to a demo cart
+- Starting a new chat with a fresh conversation id
+
 ## Backend Overview
 
-The backend is an active Express + MongoDB API for medication search, chat memory, vector retrieval, and RAG-style medication explanations.
+The backend is an Express + MongoDB API for medication search, chat memory, vector retrieval, RAG explanations, LangGraph orchestration, and safety review.
 
 - `package.json`: backend package metadata and scripts
 - `server.js`: entry file for the server
 - `controllers/`: Express controllers for medication search and chat
 - `routes/`: API route definitions
-- `services/`: vector search, chat memory, and LangChain RAG helpers
+- `services/`: vector search, chat memory, LangChain RAG, intent classification, and safety review helpers
 - `models/`: MongoDB chat memory models
-- `graphs/`: experimental LangGraph workflow for medication chat
+- `graphs/`: LangGraph workflow for medication chat orchestration
 - `.env`: backend environment variables
 
 Current backend endpoints include:
@@ -94,7 +128,7 @@ File: `FRONTEND/rn-js-practice-2026/.env`
 EXPO_PUBLIC_API_URL=http://localhost:4020
 ```
 
-Use `EXPO_PUBLIC_` variables in the Expo app when values must be available on the client.
+Use `EXPO_PUBLIC_` variables in the Expo app when values must be available on the client. The frontend also normalizes localhost API URLs for Expo native development when possible.
 
 ### Backend
 
@@ -102,7 +136,11 @@ File: `BACKEND/.env`
 
 ```env
 PORT=4020
+MONGODB_URI=your_mongodb_atlas_connection_string
+OPENAI_API_KEY=your_openai_api_key
 ```
+
+The backend needs MongoDB Atlas access for product data, chat memory, and vector search. It also needs an OpenAI API key for embeddings, intent classification, RAG answer generation, and safety review.
 
 ## Getting Started
 
@@ -144,6 +182,12 @@ cd BACKEND
 npm start
 ```
 
+For development with auto-restart:
+
+```bash
+npm run dev
+```
+
 ## Notes
 
 - The Expo app is configured with the app name `Rx AI`.
@@ -151,10 +195,58 @@ npm start
 - The backend is expected to run locally on `http://localhost:4020`.
 - App icons and splash config point to `FRONTEND/rn-js-practice-2026/assets/images/imageIconandLogo.png`.
 - Make sure that image exists at that exact path, otherwise Expo asset resolution will fail.
+- This is an educational demo. It does not diagnose, prescribe, recommend personal dosage, or fulfill medication orders.
+
+## RAG Pipeline
+
+The medication search and answer path works like this:
+
+```text
+User message
+   ↓
+OpenAI embedding
+   ↓
+MongoDB Atlas Vector Search
+   ↓
+Retrieve Health Canada DPD medication products
+   ↓
+LLM uses retrieved product context
+   ↓
+Safe educational answer
+```
+
+## LangGraph Chat Flow
+
+The backend chat route uses a LangGraph workflow for the main medication chat orchestration:
+
+```text
+load memory
+   ↓
+classify intent
+   ↓
+branch based on intent
+   ↓
+retrieve / compare / show strengths / select product
+   ↓
+generate answer
+   ↓
+safety check
+   ↓
+return response
+```
+
+The response can include:
+
+- `reply`: final safe assistant response
+- `results`: retrieved or filtered medication products
+- `selectedProduct`: product selected by a follow-up message
+- `nextStep`: UI hint for the frontend
+- `intent`, `intentReason`, `intentConfidence`: classifier metadata
+- `safetyPassed`, `safetyRiskLevel`, `safetyIssues`, `safetyNotice`: safety checker metadata
 
 ## Target Conversation Flow
 
-This is the product flow Rx AI is aiming for:
+This is the user-facing product flow Rx AI supports:
 
 ```text
 User message
@@ -177,6 +269,7 @@ Final response
 
 ## Next Steps
 
-- Align the experimental LangGraph workflow with the full controller behavior
-- Add better frontend handling for loading saved chat history
-- Expand follow-up intent handling and safety logic
+- Run more end-to-end tests against real MongoDB Atlas and OpenAI credentials
+- Expand frontend display for intent and safety metadata if useful for debugging
+- Add stronger automated tests around graph branches and chat memory
+- Improve production readiness around secrets, deployment, and observability
